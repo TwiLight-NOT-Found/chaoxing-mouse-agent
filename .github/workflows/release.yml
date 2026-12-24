@@ -34,15 +34,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           TAG="v0.1.7"
-          gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" \
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            if ! gh release create "$TAG" \
               --title "Chaoxing Mouse Agent v0.1.7" \
-              --notes-file assets/RELEASE_NOTES.md
-          gh release upload "$TAG" \
+              --notes-file assets/RELEASE_NOTES.md 2>release-create.err; then
+              echo "::error::gh release create failed: $(tr '\n' ' ' < release-create.err)"
+              exit 1
+            fi
+          fi
+          if ! gh release upload "$TAG" \
             assets/chaoxing-mouse-agent-0.1.7-chrome.zip \
             assets/chaoxing-mouse-agent-0.1.7-edge.zip \
             assets/chaoxing-mouse-agent-0.1.7-signed.xpi \
             assets/SHA256SUMS.txt \
-            --clobber
+            --clobber 2>release-upload.err; then
+            echo "::error::gh release upload failed: $(tr '\n' ' ' < release-upload.err)"
+            exit 1
+          fi
