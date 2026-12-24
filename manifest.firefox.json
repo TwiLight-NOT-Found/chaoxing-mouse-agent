@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "Chaoxing Mouse Agent",
+  "version": "0.1.7",
+  "description": "滚轮浏览超星课程目录，逐个进入待完成章节：自然点击播放视频、章节测验并自动提交，返回目录后继续循环直到全部完成。",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["storage", "tabs", "webNavigation", "scripting"],
+  "host_permissions": [
+    "https://*.chaoxing.com/*",
+    "https://api.deepseek.com/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.chaoxing.com/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": ["lib/pure.js", "content.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Chaoxing Mouse Agent",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "sidebar_action": {
+    "default_title": "Chaoxing Mouse Agent",
+    "default_panel": "sidepanel.html",
+    "open_at_install": false
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "chaoxing-mouse-agent@local.example",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": {
+        "required": ["websiteContent"]
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>知识卡片（模拟超星）</title>
+  <style>
+    body { margin: 0; padding: 12px; background: #fff; }
+    .done { display: inline-block; margin: 4px 0; color: #19a65b; font-weight: 600; }
+    iframe { width: 100%; height: 680px; border: 1px solid #e3e8ef; border-radius: 6px; display: block; }
+  </style>
+</head>
+<body>
+  <input type="hidden" id="cardId" value="">
+  <div id="tip"></div>
+  <iframe id="moduleFrame"></iframe>
+  <script>
+    var p = new URLSearchParams(location.search);
+    var card = p.get('card') || '';
+    document.getElementById('cardId').value = p.get('cardid') || card;
+    var chapter = p.get('chapterId') || '';
+    if (/video/.test(card) && chapter === '103') {
+      document.getElementById('tip').innerHTML =
+        '<span class="ans-job-icon done" aria-label="任务点已完成">✓ 任务点已完成</span>';
+    }
+    var f = document.getElementById('moduleFrame');
+    if (/video/.test(card)) {
+      f.src = 'module-video.html';
+    } else {
+      f.src = 'module-quiz.html?chapterId=' + encodeURIComponent(p.get('chapterId') || '');
+    }
+  </script>
+</body>
+</html>

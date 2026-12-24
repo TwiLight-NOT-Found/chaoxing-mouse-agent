@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>模拟超星章节测验（真实 DOM）</title>
+  <style>
+    body { margin: 0; padding: 16px 20px 40px; font-family: "Microsoft YaHei", sans-serif; background: #fff; color: #222; min-height: 1300px; }
+    .TiMu { padding: 14px 0; border-bottom: 1px solid #eef1f5; }
+    .Zy_TItle { font-size: 15px; font-weight: 600; margin-bottom: 10px; display: flex; gap: 6px; }
+    .Zy_TItle i { font-style: normal; }
+    .font-cxsecret { font-family: "Microsoft YaHei", sans-serif; }
+    .newZy_TItle { margin-right: 6px; }
+    .Zy_ulTop { list-style: none; margin: 0; padding: 0; }
+    .Zy_ulTop li { padding: 8px 12px; margin: 6px 0; border-radius: 6px; border: 1px solid #e3e8ef; cursor: pointer; display: flex; gap: 8px; }
+    .Zy_ulTop li[aria-checked="true"] { border-color: #2f7df6; background: #eef5ff; }
+    .num_option { font-weight: bold; }
+    .btnSubmit { display: inline-block; margin-top: 16px; padding: 8px 26px; background: #2f7df6; color: #fff; border-radius: 6px; cursor: pointer; }
+    textarea { width: 100%; min-height: 64px; border: 1px solid #cdd6e2; border-radius: 6px; padding: 8px; box-sizing: border-box; }
+  </style>
+</head>
+<body>
+  <div id="quizRoot">
+    <!-- 第1题：单选题，真实类名与 aria-checked 选中态 -->
+    <div class="TiMu newTiMu">
+      <div class="Zy_TItle clearfix">
+        <i class="fl">1.</i>
+        <div class="font-cxsecret fontLabel"><span class="newZy_TItle font-cxsecret">【单选题】</span><span>以下哪项属于健康的生活方式？</span></div>
+      </div>
+      <ul class="Zy_ulTop">
+        <li class="before-after-radio" data="A" role="radio" aria-checked="false" onclick="addSingleChoice(this)">
+          <span class="num_option">A</span><span class="answer_p">规律作息与适量运动</span>
+        </li>
+        <li class="before-after-radio" data="B" role="radio" aria-checked="false" onclick="addSingleChoice(this)">
+          <span class="num_option">B</span><span class="answer_p">长期熬夜</span>
+        </li>
+      </ul>
+    </div>
+
+    <!-- 第2题：多选题（DeepSeek 返回 AC） -->
+    <div class="TiMu newTiMu">
+      <div class="Zy_TItle clearfix">
+        <i class="fl">2.</i>
+        <div class="font-cxsecret fontLabel"><span class="newZy_TItle font-cxsecret">【多选题】</span><span>下列哪些有助于预防慢性病？</span></div>
+      </div>
+      <ul class="Zy_ulTop">
+        <li class="before-after-checkbox" data="A" role="checkbox" aria-checked="false" onclick="addMultipleChoice(this)">
+          <span class="num_option">A</span><span class="answer_p">均衡饮食</span>
+        </li>
+        <li class="before-after-checkbox" data="B" role="checkbox" aria-checked="false" onclick="addMultipleChoice(this)">
+          <span class="num_option">B</span><span class="answer_p">吸烟</span>
+        </li>
+        <li class="before-after-checkbox" data="C" role="checkbox" aria-checked="false" onclick="addMultipleChoice(this)">
+          <span class="num_option">C</span><span class="answer_p">适量运动</span>
+        </li>
+      </ul>
+    </div>
+
+    <!-- 第3题：判断题，文字被字体混淆，data=true/false 才是答案 -->
+    <div class="TiMu newTiMu">
+      <div class="Zy_TItle clearfix">
+        <i class="fl">3.</i>
+        <div class="font-cxsecret fontLabel"><span class="newZy_TItle font-cxsecret">【判断题】</span><span>规律睡眠有利健康。</span></div>
+      </div>
+      <ul class="Zy_ulTop">
+        <li class="font-cxsecret before-after" data="true" role="radio" aria-checked="false" onclick="addChoice(this)">
+          <span class="num_option">A</span><span class="answer_p">对</span>
+        </li>
+        <li class="font-cxsecret before-after" data="false" role="radio" aria-checked="false" onclick="addChoice(this)">
+          <span class="num_option">B</span><span class="answer_p">错</span>
+        </li>
+      </ul>
+    </div>
+
+    <!-- 第4题：填空题（DeepSeek 返回“合理膳食；适量运动”，这里只放一个空） -->
+    <div class="TiMu newTiMu">
+      <div class="Zy_TItle clearfix">
+        <i class="fl">4.</i>
+        <div class="font-cxsecret fontLabel"><span class="newZy_TItle font-cxsecret">【填空题】</span><span>健康的基础是____。</span></div>
+      </div>
+      <div><textarea id="fill1"></textarea></div>
+    </div>
+  </div>
+  <a class="btnSubmit" onclick="btnBlueSubmit()">提交</a>
+  <script>
+    window.addSingleChoice = function (li) {
+      var ul = li.parentElement;
+      var items = ul.querySelectorAll('li');
+      for (var i = 0; i < items.length; i++) items[i].setAttribute('aria-checked', 'false');
+      li.setAttribute('aria-checked', 'true');
+    };
+    window.addMultipleChoice = function (li) {
+      li.setAttribute('aria-checked', li.getAttribute('aria-checked') === 'true' ? 'false' : 'true');
+    };
+    window.addChoice = function (li) {
+      var ul = li.parentElement;
+      var items = ul.querySelectorAll('li');
+      for (var i = 0; i < items.length; i++) items[i].setAttribute('aria-checked', 'false');
+      li.setAttribute('aria-checked', 'true');
+    };
+    window.btnBlueSubmit = function () {
+      try { window.top.showWorkpop('确定提交吗？'); } catch (e) {}
+    };
+    window.submitQuizMock = function () {
+      var qs = document.querySelectorAll('.TiMu');
+      var out = {};
+      qs.forEach(function (q, i) {
+        var picked = [];
+        q.querySelectorAll('li[aria-checked="true"]').forEach(function (li) {
+          var n = li.querySelector('.num_option');
+          picked.push((n ? n.textContent : li.getAttribute('data') || '').trim());
+        });
+        if (picked.length) {
+          out[String(i + 1)] = picked.join('');
+        } else {
+          var ta = q.querySelector('textarea');
+          if (ta) out[String(i + 1)] = ta.value;
+        }
+      });
+      localStorage.setItem('cxa_last_submit', JSON.stringify(out));
+    };
+  </script>
+</body>
+</html>

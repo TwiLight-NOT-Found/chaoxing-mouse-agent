@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chaoxing Mouse Agent</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header>
+    <h1>Chaoxing Mouse Agent</h1>
+    <span id="phaseBadge" class="badge">idle</span>
+  </header>
+
+  <section class="card">
+    <div class="row">
+      <label for="key">DeepSeek API Key</label>
+      <input id="key" type="password" placeholder="sk-..." autocomplete="off">
+    </div>
+    <div class="row two">
+      <div>
+        <label for="model">模型</label>
+        <select id="model">
+          <option value="deepseek-v4-pro">deepseek-v4-pro（Pro V4 · 默认）</option>
+          <option value="deepseek-flash">deepseek-flash（Flash V4.1）</option>
+          <option value="deepseek-chat">deepseek-chat（旧版兼容）</option>
+          <option value="deepseek-reasoner">deepseek-reasoner（旧版兼容）</option>
+        </select>
+      </div>
+      <div>
+        <label for="base">API Base</label>
+        <input id="base" type="text" placeholder="https://api.deepseek.com">
+      </div>
+    </div>
+    <div class="row two">
+      <div>
+        <label for="regex">章节标题正则</label>
+        <input id="regex" type="text" value="^\d+\.\d+">
+      </div>
+      <div class="checks">
+        <label><input id="mute" type="checkbox" checked> 静音播放</label>
+      </div>
+    </div>
+    <div class="row actions">
+      <button id="save" class="ghost">保存配置</button>
+      <button id="start" class="primary">开始</button>
+      <button id="stop" class="danger">停止</button>
+    </div>
+    <p class="hint">
+      打开超星课程目录页 → 选择范围（默认全部数字章节）→ 开始。目录会自动用滚轮从顶滑到底，锁定所有待完成（无绿色 ✓）章节并依次进入；
+      每个章节按 视频播放 → 章节测验 → 自动提交 → 返回课程 处理，回到目录后重新用滚轮浏览目录并进入下一个章节，
+      循环直到目录中没有待完成章节。
+    </p>
+  </section>
+
+  <section class="card">
+    <div class="status">
+      <div><span class="k">当前章节</span><span id="current">-</span></div>
+      <div><span class="k">队列剩余</span><span id="queueLen">0</span></div>
+      <div><span class="k">已完成</span><span id="doneLen">0</span></div>
+    </div>
+    <div id="logs" class="logs"></div>
+  </section>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

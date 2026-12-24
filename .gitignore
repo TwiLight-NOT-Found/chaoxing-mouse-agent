@@ -1,0 +1,8 @@
+.amo-credentials.json
+dist/
+test-artifacts/
+test-artifacts-*.log
+gcm-diagnose.log
+node_modules/
+Thumbs.db
+.DS_Store

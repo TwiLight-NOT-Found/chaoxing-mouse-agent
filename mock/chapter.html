@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>模拟章节详情</title>
+  <style>
+    body { margin: 0; font-family: "Microsoft YaHei", sans-serif; color: #222; }
+    .topbar { height: 44px; background: #3f4a5a; color: #fff; display: flex; align-items: center; gap: 12px; padding: 0 18px; }
+    .topbar a { color: #fff; text-decoration: none; }
+    .main { padding: 18px 24px; }
+    .prev_ul ul { list-style: none; display: flex; gap: 12px; padding: 0; margin: 10px 0 14px; }
+    .prev_ul li { padding: 6px 14px; border-radius: 16px; background: #eef1f6; cursor: pointer; user-select: none; }
+    .prev_ul li.active { background: #3d7eff; color: #fff; }
+    iframe { width: 100%; height: 480px; border: 1px solid #d9dee8; border-radius: 8px; background: #fff; }
+  </style>
+</head>
+<body>
+  <div class="topbar"><a id="backCourse" href="list.html">返回课程</a><span>章节详情（模拟）</span></div>
+  <div class="main">
+    <h2 id="chTitle"></h2>
+    <div class="prev_ul">
+      <ul>
+        <li id="tabVideo" class="active" onclick="showTab('video')">1 视频</li>
+        <li id="tabQuiz" onclick="showTab('quiz')">2 章节测验</li>
+      </ul>
+    </div>
+    <iframe id="taskFrame" src="video.html"></iframe>
+  </div>
+  <script>
+    var ch = new URLSearchParams(location.search).get('ch') || '未命名';
+    document.getElementById('chTitle').textContent = ch + ' 模拟章节';
+    document.title = ch + ' 模拟章节';
+    function showTab(name) {
+      var frame = document.getElementById('taskFrame');
+      document.getElementById('tabVideo').classList.toggle('active', name === 'video');
+      document.getElementById('tabQuiz').classList.toggle('active', name === 'quiz');
+      frame.src = name === 'quiz' ? 'quiz.html' : 'video.html';
+    }
+  </script>
+</body>
+</html>

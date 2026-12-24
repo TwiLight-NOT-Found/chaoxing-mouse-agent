@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>章节学习（模拟超星）</title>
+  <style>
+    body { margin: 0; font-family: "Microsoft YaHei", sans-serif; background: #f2f5f9; color: #222; }
+    #prev_tab { display: flex; gap: 8px; padding: 12px 16px; }
+    #prev_tab li { list-style: none; padding: 7px 14px; border-radius: 16px; background: #e6ebf2; cursor: pointer; }
+    #prev_tab li.active { background: #2f7df6; color: #fff; }
+    #mainid { padding: 0 16px 16px; }
+    #iframe { width: 100%; height: 720px; border: 0; background: #fff; border-radius: 8px; display: block; }
+    body { min-height: 1200px; }
+    .topbar { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: #2f3d4f; color: #fff; }
+    .topbar a { color: #fff; text-decoration: none; font-size: 15px; }
+    .maskDiv { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; }
+    .popBox { background: #fff; border-radius: 8px; padding: 22px 26px; text-align: center; }
+    .jb_btn { display: inline-block; margin-top: 12px; padding: 8px 26px; background: #2f7df6; color: #fff; border-radius: 6px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="topbar"><a id="backCourse" href="/real/catalog.html">返回课程</a><span>章节详情</span></div>
+  <ul id="prev_tab"></ul>
+  <div id="mainid"><iframe id="iframe" src="about:blank"></iframe></div>
+  <div id="workpop" class="maskDiv" style="display:none">
+    <div class="popBox">
+      <p id="popcontent">确定提交吗？</p>
+      <a id="popok" class="jb_btn" role="button" onclick="confirmWork()">确定</a>
+    </div>
+  </div>
+  <script>
+    var params = new URLSearchParams(location.search);
+    var chapterId = params.get('chapterId') || '';
+    var courseId = params.get('courseId') || '';
+    var clazzid = params.get('clazzid') || '';
+    var cards = [
+      { cardid: 'card-video-' + chapterId, title: '任务点1 视频' },
+      { cardid: 'card-quiz-' + chapterId, title: '任务点2 章节测验' }
+    ];
+
+    function renderTabs() {
+      var html = '';
+      cards.forEach(function (c, i) {
+        html += '<li class="' + (i === 0 ? 'active' : '') + '" title="' + c.title + '" cardid="' + c.cardid +
+          '" onclick="changeDisplayContent(' + i + ',' + cards.length + ',\'' + chapterId + '\',\'' + courseId + '\',\'' + clazzid + '\',\'\')">' +
+          (i + 1) + ' ' + c.title + '</li>';
+      });
+      document.getElementById('prev_tab').innerHTML = html;
+    }
+
+    // 模拟超星站点全局函数：由扩展在 MAIN world 调用
+    window.changeDisplayContent = function (idx, total, chapterIdArg, courseIdArg, clazzidArg) {
+      var tab = cards[Number(idx)];
+      if (!tab) return;
+      var frame = document.getElementById('iframe');
+      frame.src = 'cards.html?card=' + encodeURIComponent(tab.cardid) + '&cardid=' + encodeURIComponent(tab.cardid) +
+        '&chapterId=' + encodeURIComponent(chapterIdArg || chapterId) +
+        '&num=' + (Number(idx) + 1);
+      var lis = document.querySelectorAll('#prev_tab li');
+      for (var i = 0; i < lis.length; i++) lis[i].classList.toggle('active', i === Number(idx));
+    };
+
+    // 提交确认弹窗位于顶层 frame
+    window.showWorkpop = function (text) {
+      document.getElementById('popcontent').textContent = text || '确定提交吗？';
+      document.getElementById('workpop').style.display = 'flex';
+    };
+
+    window.confirmWork = function () {
+      document.getElementById('workpop').style.display = 'none';
+      var n = Number(localStorage.getItem('cxa_confirm_count') || '0') + 1;
+      localStorage.setItem('cxa_confirm_count', String(n));
+      function walk(win) {
+        try {
+          if (win.submitQuizMock) return win;
+          for (var i = 0; i < win.frames.length; i++) {
+            var r = walk(win.frames[i]);
+            if (r) return r;
+          }
+        } catch (e) {}
+        return null;
+      }
+      var qw = null;
+      try { qw = walk(window); } catch (e) {}
+      if (qw) qw.submitQuizMock();
+    };
+
+    renderTabs();
+    changeDisplayContent(0, cards.length, chapterId, courseId, clazzid, '');
+  </script>
+</body>
+</html>

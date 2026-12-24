@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>模拟超星 video 模块</title>
+  <style>
+    body { margin: 0; padding: 12px; background: #10141c; color: #dfe6f3; font-family: "Microsoft YaHei", sans-serif; }
+    .player { position: relative; width: 640px; max-width: 100%; }
+    video { width: 100%; aspect-ratio: 16 / 9; background: #000; display: block; border-radius: 6px; }
+    .vjs-big-play-button {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: 84px; height: 56px; border: 0; border-radius: 10px;
+      background: rgba(47,125,246,.9); color: #fff; font-size: 16px; cursor: pointer;
+    }
+    p { font-size: 12px; color: #8b97ad; margin: 8px 0 0; }
+  </style>
+</head>
+<body>
+  <div class="player">
+    <video id="video_html5_api" class="vjs-tech" muted playsinline></video>
+    <button class="vjs-big-play-button" id="bigPlay">▶ 播放</button>
+  </div>
+  <p id="tip">正在生成 4 秒本地模拟视频（MediaRecorder）…</p>
+  <script>
+    (async function () {
+      var v = document.getElementById('video_html5_api');
+      var tip = document.getElementById('tip');
+      var btn = document.getElementById('bigPlay');
+      var c = document.createElement('canvas');
+      c.width = 320; c.height = 180;
+      var ctx = c.getContext('2d');
+      var n = 0;
+      var timer = setInterval(function () {
+        n++;
+        ctx.fillStyle = 'hsl(' + ((n * 12) % 360) + ',65%,45%)';
+        ctx.fillRect(0, 0, 320, 180);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.fillText('mock video ' + n, 24, 100);
+      }, 100);
+      var stream = c.captureStream(10);
+      var mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8')
+        ? 'video/webm;codecs=vp8'
+        : (MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : '');
+
+      btn.addEventListener('click', function () {
+        btn.style.display = 'none';
+        var pr = v.play();
+        if (pr && pr.catch) pr.catch(function () {});
+      });
+      v.addEventListener('playing', function () { btn.style.display = 'none'; });
+
+      try {
+        var rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        var chunks = [];
+        rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+        rec.onstop = function () {
+          clearInterval(timer);
+          var blob = new Blob(chunks, { type: rec.mimeType || 'video/webm' });
+          v.src = URL.createObjectURL(blob);
+          v.load();
+          tip.textContent = '模拟视频已就绪';
+        };
+        rec.start();
+        setTimeout(function () { rec.stop(); }, 4000);
+      } catch (err) {
+        clearInterval(timer);
+        tip.textContent = 'MediaRecorder 不可用：' + err.message;
+      }
+    })();
+  </script>
+</body>
+</html>

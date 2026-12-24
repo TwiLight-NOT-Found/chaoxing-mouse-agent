@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>章节测验（模拟）</title>
+  <style>
+    body { margin: 0; padding: 18px 22px; font-family: "Microsoft YaHei", sans-serif; color: #222; }
+    .TiMu { border: 1px solid #e3e7ef; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
+    .Zy_TItle { font-weight: 600; margin-bottom: 8px; }
+    .Zy_ulTop { list-style: none; margin: 0; padding: 0; }
+    .Zy_ulTop li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+    .Zy_ulTop li:hover { background: #f3f6fb; }
+    .Zy_ulTop li.check_answer { background: #e8f1ff; outline: 2px solid #3d7eff; }
+    .num_option { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #aab4c5; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; flex: none; }
+    .answer_p { flex: 1; }
+    .toolbar { display: flex; gap: 10px; align-items: center; }
+    .btn { padding: 8px 18px; border-radius: 6px; border: none; background: #3d7eff; color: #fff; cursor: pointer; }
+    #confirmBox { display: none; margin-top: 12px; padding: 10px 14px; border: 1px solid #ffc45a; background: #fff8e5; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="TiMu">
+    <div class="Zy_TItle clearfix">1.【单选题】以下哪项属于健康生活方式的核心内容（ ）</div>
+    <ul class="Zy_ulTop">
+      <li><span class="num_option">A</span><div class="answer_p">合理膳食、适量运动、戒烟限酒</div></li>
+      <li><span class="num_option">B</span><div class="answer_p">熬夜刷题、长期久坐</div></li>
+      <li><span class="num_option">C</span><div class="answer_p">暴饮暴食</div></li>
+      <li><span class="num_option">D</span><div class="answer_p">从不体检</div></li>
+    </ul>
+  </div>
+
+  <div class="TiMu">
+    <div class="Zy_TItle clearfix">2.【判断题】健康只取决于遗传因素，与后天习惯无关。</div>
+    <ul class="Zy_ulTop">
+      <li><span class="num_option">A</span><div class="answer_p">对</div></li>
+      <li><span class="num_option">B</span><div class="answer_p">错</div></li>
+    </ul>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn" id="submitBtn">提交</button>
+    <span id="tip"></span>
+  </div>
+  <div id="confirmBox" class="confirm-box">
+    确定提交本次测验吗？
+    <button class="btn" id="confirmBtn">确定</button>
+  </div>
+
+  <script>
+    document.addEventListener('click', function (e) {
+      var li = e.target.closest('.Zy_ulTop li');
+      if (!li) return;
+      var parent = li.closest('.Zy_ulTop');
+      var multi = parent.dataset.multi === '1';
+      if (!multi) parent.querySelectorAll('li').forEach(function (x) { x.classList.remove('check_answer'); });
+      li.classList.toggle('check_answer');
+    });
+    document.getElementById('submitBtn').addEventListener('click', function () {
+      document.getElementById('confirmBox').style.display = 'block';
+    });
+    document.getElementById('confirmBtn').addEventListener('click', function () {
+      document.getElementById('confirmBox').style.display = 'none';
+      document.getElementById('tip').textContent = '已提交（模拟）';
+      var result = {};
+      document.querySelectorAll('.TiMu').forEach(function (q, i) {
+        var sel = [].slice.call(q.querySelectorAll('.Zy_ulTop li.check_answer .num_option')).map(function (x) { return x.textContent.trim(); });
+        result[i + 1] = sel.join('');
+      });
+      localStorage.setItem('cxa_last_submit', JSON.stringify(result));
+      localStorage.setItem('cxa_confirm_count', String(Number(localStorage.getItem('cxa_confirm_count') || '0') + 1));
+    });
+  </script>
+</body>
+</html>
