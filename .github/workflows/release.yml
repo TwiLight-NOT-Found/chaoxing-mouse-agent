@@ -13,14 +13,21 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout release assets
-        uses: actions/checkout@v4
+      - name: Download release assets
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          BASE="https://raw.githubusercontent.com/${{ github.repository }}/v0.1.7"
+          curl -fsSL "$BASE/SHA256SUMS.txt" -o assets/SHA256SUMS.txt
+          curl -fsSL "$BASE/RELEASE_NOTES.md" -o assets/RELEASE_NOTES.md
+          curl -fsSL "$BASE/release/v0.1.7/chaoxing-mouse-agent-0.1.7-chrome.zip" -o assets/chaoxing-mouse-agent-0.1.7-chrome.zip
+          curl -fsSL "$BASE/release/v0.1.7/chaoxing-mouse-agent-0.1.7-edge.zip" -o assets/chaoxing-mouse-agent-0.1.7-edge.zip
+          curl -fsSL "$BASE/release/v0.1.7/chaoxing-mouse-agent-0.1.7-signed.xpi" -o assets/chaoxing-mouse-agent-0.1.7-signed.xpi
 
       - name: Verify SHA256 checksums
         run: |
           set -euo pipefail
-          cd release/v0.1.7
-          cp ../../SHA256SUMS.txt .
+          cd assets
           sha256sum -c SHA256SUMS.txt
 
       - name: Create or update GitHub Release
@@ -32,10 +39,10 @@ jobs:
           gh release view "$TAG" >/dev/null 2>&1 || \
             gh release create "$TAG" \
               --title "Chaoxing Mouse Agent v0.1.7" \
-              --notes-file RELEASE_NOTES.md
+              --notes-file assets/RELEASE_NOTES.md
           gh release upload "$TAG" \
-            release/v0.1.7/chaoxing-mouse-agent-0.1.7-chrome.zip \
-            release/v0.1.7/chaoxing-mouse-agent-0.1.7-edge.zip \
-            release/v0.1.7/chaoxing-mouse-agent-0.1.7-signed.xpi \
-            SHA256SUMS.txt \
+            assets/chaoxing-mouse-agent-0.1.7-chrome.zip \
+            assets/chaoxing-mouse-agent-0.1.7-edge.zip \
+            assets/chaoxing-mouse-agent-0.1.7-signed.xpi \
+            assets/SHA256SUMS.txt \
             --clobber
