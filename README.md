@@ -115,6 +115,8 @@ Side Panel ──bg.start──▶ Background Service Worker ◀──bg.* 消�
 
 ## 发布包与 SHA256（v0.1.7）
 
+GitHub Release：<https://github.com/TwiLight-NOT-Found/chaoxing-mouse-agent/releases/tag/v0.1.7>
+
 | 浏览器 | 发布文件 | SHA256 |
 |---|---|---|
 | Chrome | `chaoxing-mouse-agent-0.1.7-chrome.zip` | `047fd67db357792b7a63ad0489c85e6d517cb06fc47b8b5814b165cd1bada0b2` |
