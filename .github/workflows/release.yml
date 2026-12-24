@@ -1,0 +1,41 @@
+name: Publish Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout release assets
+        uses: actions/checkout@v4
+
+      - name: Verify SHA256 checksums
+        run: |
+          set -euo pipefail
+          cd release/v0.1.7
+          cp ../../SHA256SUMS.txt .
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v0.1.7"
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" \
+              --title "Chaoxing Mouse Agent v0.1.7" \
+              --notes-file RELEASE_NOTES.md
+          gh release upload "$TAG" \
+            release/v0.1.7/chaoxing-mouse-agent-0.1.7-chrome.zip \
+            release/v0.1.7/chaoxing-mouse-agent-0.1.7-edge.zip \
+            release/v0.1.7/chaoxing-mouse-agent-0.1.7-signed.xpi \
+            SHA256SUMS.txt \
+            --clobber
