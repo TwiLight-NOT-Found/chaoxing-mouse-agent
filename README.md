@@ -113,6 +113,16 @@ Side Panel ──bg.start──▶ Background Service Worker ◀──bg.* 消�
    也可把凭据写入项目根目录 `.amo-credentials.json`（`{"apiKey":"...","apiSecret":"..."}`，勿提交/勿打包）。签名后的 XPI 才能装进正式版 Firefox；调试也可用 `npx web-ext run --source-dir dist/firefox`。
 5. Firefox 侧栏与 Chrome 共用同一套逻辑：目录扫描、自然光标、视频、章节测验、DeepSeek 均相同；如遇数据采集声明提示，清单中已声明 `websiteContent`（题目文本会发送到用户配置的 DeepSeek API）。
 
+## 发布包与 SHA256（v0.1.7）
+
+| 浏览器 | 发布文件 | SHA256 |
+|---|---|---|
+| Chrome | `chaoxing-mouse-agent-0.1.7-chrome.zip` | `047fd67db357792b7a63ad0489c85e6d517cb06fc47b8b5814b165cd1bada0b2` |
+| Edge | `chaoxing-mouse-agent-0.1.7-edge.zip` | `047fd67db357792b7a63ad0489c85e6d517cb06fc47b8b5814b165cd1bada0b2` |
+| Firefox 142+ | `chaoxing-mouse-agent-0.1.7-signed.xpi` | `29a0066e8eec757d3c272c147974d2ff197968c4873160893f23bf2c49931093` |
+
+校验文件：[SHA256SUMS.txt](SHA256SUMS.txt)；发布说明：[RELEASE_NOTES.md](RELEASE_NOTES.md)。
+
 ## 在超星页面上的注意事项
 
 - **只操作匹配章节**：目录页会模拟滚轮逐屏扫描并锁定全部待完成章节；已完成条目自动跳过。
