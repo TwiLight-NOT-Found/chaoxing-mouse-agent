@@ -23,11 +23,19 @@
         '<span class="ans-job-icon done" aria-label="任务点已完成">✓ 任务点已完成</span>';
     }
     var f = document.getElementById('moduleFrame');
-    if (/video/.test(card)) {
+    if (/ppt/.test(card)) {
+      f.src = 'module-ppt.html';
+    } else if (/video/.test(card)) {
       f.src = 'module-video.html';
     } else {
       f.src = 'module-quiz.html?chapterId=' + encodeURIComponent(p.get('chapterId') || '');
     }
+
+    // 供 PPT 内层文档在滚轮遍历到底后回调，标记本卡片任务点完成
+    window.markPptDone = function () {
+      document.getElementById('tip').innerHTML =
+        '<span class="ans-job-icon done" aria-label="任务点已完成">✓ PPT 已浏览完成</span>';
+    };
   </script>
 </body>
 </html>

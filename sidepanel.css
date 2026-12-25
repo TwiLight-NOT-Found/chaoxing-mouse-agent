@@ -35,7 +35,7 @@ h1 { font-size: 15px; margin: 0; letter-spacing: .2px; }
 .row { display: flex; flex-direction: column; gap: 4px; }
 .row.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 label { color: var(--muted); font-size: 12px; }
-input[type="text"], input[type="password"], select {
+input[type="text"], input[type="password"], input[type="time"], select {
   width: 100%;
   background: #0c1017;
   color: var(--text);
@@ -49,6 +49,7 @@ input:focus, select:focus { border-color: var(--accent); }
 .checks { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding-bottom: 2px; }
 .checks label { color: var(--text); display: flex; align-items: center; gap: 6px; }
 .actions { flex-direction: row; gap: 8px; margin-top: 2px; }
+.actions .checks { flex: 1; flex-direction: row; align-items: center; padding-bottom: 0; }
 button {
   flex: 1;
   border-radius: 7px;

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>模拟 panView PPT 阅读器</title>
+  <style>
+    html, body { margin: 0; padding: 0; background: #fff; color: #222; font-family: "Microsoft YaHei", sans-serif; }
+    #pptContent { min-height: 3200px; padding: 24px; box-sizing: border-box; background: linear-gradient(#fff, #eef5ff); }
+    .slide { height: 560px; margin: 0 0 20px; border: 1px solid #d8e2ef; border-radius: 8px; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div id="pptContent">
+    <div class="slide">PPT 幻灯片 1</div>
+    <div class="slide">PPT 幻灯片 2</div>
+    <div class="slide">PPT 幻灯片 3</div>
+    <div class="slide">PPT 幻灯片 4</div>
+    <div class="slide">PPT 幻灯片 5</div>
+  </div>
+  <script>
+    window.__pptWheelCount = 0;
+    window.__ppLastWheel = null;
+    var notified = false;
+    function recordWheel(e) {
+      window.__pptWheelCount++;
+      var box = document.getElementById('pptContent').getBoundingClientRect();
+      var under = document.elementFromPoint(e.clientX, e.clientY);
+      var host = under && under.closest ? under.closest('#pptContent') : null;
+      var rec = {
+        count: window.__pptWheelCount,
+        x: e.clientX,
+        y: e.clientY,
+        underId: host ? 'pptContent' : (under ? under.id : ''),
+        inside: e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom,
+        at: Date.now()
+      };
+      window.__ppLastWheel = rec;
+      try {
+        localStorage.setItem('cxa_ppt_wheel', JSON.stringify(rec));
+      } catch (e2) {}
+    }
+    window.addEventListener('wheel', recordWheel, true);
+    function checkBottom() {
+      var el = document.scrollingElement || document.documentElement;
+      if (el.scrollTop + window.innerHeight < el.scrollHeight - 5) return;
+      if (notified) return;
+      notified = true;
+      try {
+        var cardsWin = parent.parent;
+        if (cardsWin && typeof cardsWin.markPptDone === 'function') cardsWin.markPptDone();
+      } catch (e) {}
+      try {
+        localStorage.setItem('cxa_ppt_done_count', String(Number(localStorage.getItem('cxa_ppt_done_count') || '0') + 1));
+        localStorage.setItem('cxa_ppt_last_done', JSON.stringify({ scrollTop: el.scrollTop, scrollHeight: el.scrollHeight, viewport: window.innerHeight }));
+      } catch (e) {}
+    }
+    window.addEventListener('scroll', checkBottom, true);
+    document.addEventListener('scroll', checkBottom, true);
+    setTimeout(checkBottom, 300);
+  </script>
+</body>
+</html>

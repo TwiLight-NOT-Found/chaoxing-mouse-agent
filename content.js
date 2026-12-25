@@ -137,6 +137,229 @@
     return await wheelScrollEl(el, msg);
   }
 
+  // ============================================================
+  // PPT / 文档对象识别与滚轮遍历
+  // ============================================================
+  function pptContextInfo() {
+    const url = String(location.href || '');
+    let inFrame = null;
+    try {
+      inFrame = window.frameElement;
+    } catch (e) {
+      inFrame = null;
+    }
+    const frameCls = inFrame
+      ? String(inFrame.id || '') + ' ' + String(inFrame.className || '') + ' ' + String(inFrame.getAttribute('src') || '')
+      : '';
+    const urlHit =
+      /\/ananas\/modules\/(?:ppt|pdf)(?:\/|\?|$)/i.test(url) ||
+      /(?:^|\/)(?:panView|panview|insertdoc|officeonline|pptshow|pptview|pdfviewer)(?:[/.?]|$)/i.test(url) ||
+      /module-ppt\.html/i.test(url);
+    const frameHit = /panView|insertdoc-online-(?:ppt|pdf)|pptPlayer|ppt-player|ppt-wrap|ans-ppt|module-ppt/i.test(
+      frameCls
+    );
+    const domNodes = [
+      ...document.querySelectorAll(
+        '#panView, iframe#panView, .pptPlayer, #pptPlayer, .ppt-wrap, .ans-ppt, ' +
+          'iframe.insertdoc-online-ppt, iframe.insertdoc-online-pdf, iframe[class*="insertdoc"], ' +
+          'iframe[src*="/ananas/modules/ppt/"], iframe[src*="/ananas/modules/pdf/"]'
+      ),
+    ].filter(isVisible);
+    return { isPpt: urlHit || frameHit || domNodes.length > 0, urlHit, frameHit, domHit: domNodes.length > 0 };
+  }
+
+  function findPptScrollTarget() {
+    const root = document.scrollingElement || document.documentElement;
+    const viewH = window.innerHeight || document.documentElement.clientHeight || 0;
+    if (root && root.scrollHeight - viewH > 40) return { el: root, isDoc: true, viewH };
+    const selectors = [
+      '#panView',
+      '.pptPlayer',
+      '#pptPlayer',
+      '.ppt-wrap',
+      '.ans-ppt',
+      '.swiper-container',
+      '.pdfViewer',
+      '#pdfViewer',
+      '[class*="ppt"]',
+      '[class*="panView"]',
+      'div, section, main, article',
+    ];
+    let best = null;
+    let bestScore = 0;
+    for (const sel of selectors) {
+      for (const el of document.querySelectorAll(sel)) {
+        if (!isVisible(el) || el.children.length > 400) continue;
+        const max = Math.max(0, el.scrollHeight - el.clientHeight);
+        if (max <= 40 || el.clientHeight < 80) continue;
+        const cs = getComputedStyle(el);
+        if (!/(auto|scroll|overlay)/.test(cs.overflowY || '')) continue;
+        const score = max * Math.min(1, area(el) / 100000 + 0.2);
+        if (score > bestScore) {
+          bestScore = score;
+          best = el;
+        }
+      }
+      if (best) break;
+    }
+    return best ? { el: best, isDoc: false, viewH: best.clientHeight || viewH } : null;
+  }
+
+  function pptInfo() {
+    const info = pptContextInfo();
+    if (!info.isPpt) return { ...info, scrollable: false };
+    const target = findPptScrollTarget();
+    if (!target) return { ...info, scrollable: false };
+    const max = Math.max(0, target.el.scrollHeight - (target.isDoc ? window.innerHeight : target.el.clientHeight));
+    return {
+      ...info,
+      scrollable: max > 40,
+      maxScroll: max,
+      scroller: target.isDoc ? 'document' : String(target.el.id || target.el.className || target.el.tagName || ''),
+      frameUrl: location.href,
+    };
+  }
+
+  // 把虚拟鼠标停到 PPT 对象上，逐屏派发滚轮事件并带动滚动容器，直到整个 PPT 底部
+  async function wheelWalkPptCmd(msg = {}) {
+    const target = findPptScrollTarget();
+    const info = pptContextInfo();
+    if (!info.isPpt) return { ...info, walked: false, scrollable: false, reason: 'not_ppt' };
+    if (!target) return { ...info, walked: false, scrollable: false, reason: 'no_scrollable_ppt' };
+    if (target.isDoc) {
+      try {
+        target.el.scrollTop = 0;
+      } catch (e) {
+        window.scrollTo(0, 0);
+      }
+    } else {
+      try {
+        target.el.scrollTop = 0;
+        target.el.scrollIntoView({ block: 'center', inline: 'nearest' });
+      } catch (e) {
+        /* ignore */
+      }
+    }
+    await sleep(160);
+
+    const isDoc = target.isDoc;
+    const viewH = () => (isDoc ? window.innerHeight : target.el.clientHeight) || 400;
+    const maxOf = () => Math.max(0, target.el.scrollHeight - viewH());
+    let rect = isDoc
+      ? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }
+      : target.el.getBoundingClientRect();
+    const clampX = (v) => Math.max(12, Math.min(window.innerWidth - 12, v));
+    const clampY = (v) => Math.max(12, Math.min(window.innerHeight - 12, v));
+    const left = Math.max(12, rect.left);
+    const top = Math.max(12, rect.top);
+    const right = Math.min(window.innerWidth - 12, rect.left + rect.width);
+    const bottom = Math.min(window.innerHeight - 12, rect.top + rect.height);
+    const baseX = clampX((left + right) / 2 || window.innerWidth / 2);
+    const baseY = clampY((top + bottom) / 2 || window.innerHeight / 2);
+
+    await naturalMoveTo(baseX, baseY);
+    await sleep(rand(90, 180));
+    log(`鼠标已悬停在 PPT 对象上（${Math.round(baseX)}, ${Math.round(baseY)}），开始模拟滚轮遍历`);
+
+    const stepFor = () => Math.max(180, Math.min(900, Math.round(viewH() * 0.82)));
+    let wheelCount = 0;
+    let moves = 0;
+    let bottomChecks = 0;
+    let lastMax = 0;
+    const t0 = Date.now();
+    const hardLimit = 60000;
+
+    for (let guard = 0; guard < 260; guard++) {
+      const max = maxOf();
+      lastMax = max;
+      const cur = Math.max(0, target.el.scrollTop || 0);
+      const remaining = max - cur;
+      if (remaining <= 3) {
+        bottomChecks++;
+        if (bottomChecks >= 2) break;
+        await sleep(450);
+        continue;
+      }
+      bottomChecks = 0;
+      const delta = Math.min(stepFor(), Math.max(120, remaining));
+      const x = clampX(baseX + rand(-18, 18));
+      const y = clampY(baseY + rand(-14, 14));
+      // 保持虚拟光标仍位于 PPT 对象内，并派发真实坐标的 mousemove
+      placeCursor(x, y);
+      const under = document.elementFromPoint(x, y) || target.el;
+      try {
+        under.dispatchEvent(
+          new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y, view: window })
+        );
+      } catch (e) {
+        /* ignore */
+      }
+      // 先派发滚轮事件让站点/播放器收到外部滚轮信号，再同步滚动容器保证遍历真正推进
+      try {
+        under.dispatchEvent(
+          new WheelEvent('wheel', {
+            deltaY: delta,
+            deltaX: 0,
+            clientX: x,
+            clientY: y,
+            bubbles: true,
+            cancelable: true,
+            view: window,
+          })
+        );
+      } catch (e) {
+        /* ignore */
+      }
+      const before = target.el.scrollTop || 0;
+      try {
+        target.el.scrollTop = Math.min(max, before + delta);
+      } catch (e) {
+        if (isDoc) window.scrollBy(0, delta);
+      }
+      await sleep(rand(110, 220));
+      wheelCount++;
+      if ((target.el.scrollTop || 0) > before + 1) moves++;
+      if (Date.now() - t0 > hardLimit) break;
+    }
+
+    const finalMax = maxOf();
+    const finalTop = Math.max(0, target.el.scrollTop || 0);
+    const atBottom = finalTop >= finalMax - 3;
+    // 到底后再补一次滚轮事件，触发部分阅读器的懒加载/结束上报
+    try {
+      const x = clampX(baseX);
+      const y = clampY(baseY);
+      placeCursor(x, y);
+      const under = document.elementFromPoint(x, y) || target.el;
+      under.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: 400,
+          deltaX: 0,
+          clientX: x,
+          clientY: y,
+          bubbles: true,
+          cancelable: true,
+          view: window,
+        })
+      );
+    } catch (e) {
+      /* ignore */
+    }
+    await sleep(300);
+    return {
+      ...info,
+      scrollable: true,
+      walked: true,
+      wheelCount,
+      moves,
+      maxScroll: Math.max(finalMax, lastMax),
+      finalTop,
+      atBottom,
+      scroller: isDoc ? 'document' : String(target.el.id || target.el.className || target.el.tagName || ''),
+      frameUrl: location.href,
+    };
+  }
+
   // 读取当前 frame 中可见的任务点完成状态
   function taskStatusCmd() {
     let completed = false;
@@ -1214,6 +1437,10 @@
         return { text: norm((document.body && document.body.innerText) || '').slice(0, msg.limit || 6000) };
       case 'wheelScroll':
         return await wheelScrollCmd(msg);
+      case 'pptInfo':
+        return pptInfo();
+      case 'walkPpt':
+        return await wheelWalkPptCmd(msg);
       case 'taskStatus':
         return taskStatusCmd();
       default:
@@ -1229,6 +1456,7 @@
         caps: {
           hasVideo: !!pickMedia(),
           hasMedia: !!pickMedia(),
+          hasPpt: pptInfo().isPpt,
           quizCount: countQuizFast(),
           hasTabs: getTabInfos().length > 0,
           cardId: readCardId(),
@@ -1448,7 +1676,11 @@
     let logged = false;
     while (Date.now() - t0 < maxMs) {
       const frames = await getFrames();
-      if (frames.some((f) => f.caps && (f.caps.hasMedia || f.caps.hasVideo || f.caps.quizCount > 0))) return frames;
+      if (
+        frames.some((f) => f.caps && (f.caps.hasMedia || f.caps.hasVideo || f.caps.hasPpt || f.caps.quizCount > 0))
+      ) {
+        return frames;
+      }
       if (!logged && Date.now() - t0 > 6000) {
         logged = true;
         log('等待章节内容加载（frames=' + frames.length + '）');
@@ -1456,8 +1688,8 @@
       await sleep(700);
     }
     const frames = await getFrames();
-    if (!frames.some((f) => f.caps && (f.caps.hasMedia || f.caps.quizCount > 0))) {
-      log('等待超时，未检测到媒体或题目（frames=' + frames.length + '）', 'warn');
+    if (!frames.some((f) => f.caps && (f.caps.hasMedia || f.caps.hasPpt || f.caps.quizCount > 0))) {
+      log('等待超时，未检测到媒体、PPT 或题目（frames=' + frames.length + '）', 'warn');
     }
     return frames;
   }
@@ -1850,6 +2082,56 @@
     }
   }
 
+  async function walkAllPpts(st) {
+    const walked = new Set();
+    for (let round = 0; round < 6; round++) {
+      const live = await getState();
+      if (!live || !live.running) return;
+      const frames = await getFrames();
+      const targets = frames.filter((f) => f.caps && f.caps.hasPpt && !walked.has(f.frameId));
+      if (!targets.length) break;
+      let didWalk = false;
+      for (const pf of targets) {
+        const liveNow = await getState();
+        if (!liveNow || !liveNow.running) return;
+        walked.add(pf.frameId);
+        const pi = await callFrame(pf.frameId, { cmd: 'pptInfo' }, 8000);
+        if (!pi || !pi.isPpt) continue;
+        if (!pi.scrollable) {
+          log(`检测到 PPT 容器（frame ${pf.frameId}），当前 frame 无需滚动，继续检查内层 frame`);
+          continue;
+        }
+        log(`检测到 PPT 对象（frame ${pf.frameId}，${pi.scroller || 'ppt'}），将鼠标悬停并模拟滚轮遍历整个 PPT`);
+        const res = await callFrame(pf.frameId, { cmd: 'walkPpt' }, 120000);
+        if (!res || !res.walked) {
+          log('PPT 滚轮遍历异常：' + ((res && (res.reason || res.error)) || '无响应'), 'warn');
+          continue;
+        }
+        didWalk = true;
+        log(`PPT 滚轮遍历完成（滚轮 ${res.wheelCount || 0} 次，${res.atBottom ? '已滚动到底部' : '未确认到底部'}）`);
+        let marked = false;
+        for (let i = 0; i < 8; i++) {
+          const cur = await getState();
+          if (!cur || !cur.running) return;
+          const stt = await currentTaskStatus(await getFrames());
+          if (stt.completed && !stt.unfinished) {
+            log('检测到「任务点已完成」，PPT 浏览完成');
+            marked = true;
+            break;
+          }
+          await sleep(900);
+        }
+        if (!marked) log('PPT 已遍历到底，尚未读到完成标记，继续后续流程', 'warn');
+      }
+      if (!didWalk) {
+        await sleep(500);
+        const more = (await getFrames()).filter((f) => f.caps && f.caps.hasPpt && !walked.has(f.frameId));
+        if (!more.length) break;
+      }
+      await sleep(600);
+    }
+  }
+
   function isQuizTabInfo(tab) {
     const title = String((tab && tab.title) || '');
     return isQuizTabLabel(title) || /测[验试]/.test(title);
@@ -1907,6 +2189,7 @@
           continue;
         }
         await playAllVideos(st);
+        await walkAllPpts(st);
       }
 
       // 第二阶段：视频全部看完后，再处理章节测验并自动提交
@@ -1935,7 +2218,7 @@
       }
     } else {
       let frames = await getFrames();
-      if (!frames.some((f) => f.caps && (f.caps.hasMedia || f.caps.quizCount > 0))) {
+      if (!frames.some((f) => f.caps && (f.caps.hasMedia || f.caps.hasPpt || f.caps.quizCount > 0))) {
         const r = await clickVideoTabAny();
         if (r.clicked) {
           log('切换到「视频」标签');
@@ -1945,6 +2228,7 @@
       const readyFrames = await waitModuleReady(20000);
       await humanWheel(readyFrames, { dy: 300, steps: 5, back: true });
       await playAllVideos(st);
+      await walkAllPpts(st);
       await solveQuizTab(st, false);
     }
 

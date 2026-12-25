@@ -18,6 +18,8 @@ let tabIdOverride = null;
 
   const st = await api.runtime.sendMessage({ type: 'bg.getState' });
   if (st && !st.error) render(st);
+  const sch = await api.runtime.sendMessage({ type: 'bg.getSchedule' });
+  if (sch && sch.ok) applyScheduleUI(sch);
 })();
 
 $('save').onclick = async () => {
@@ -58,6 +60,36 @@ $('start').onclick = async () => {
 };
 $('stop').onclick = async () => {
   await api.runtime.sendMessage({ type: 'bg.stop' });
+};
+$('saveSchedule').onclick = async () => {
+  const start = $('schedStart').value;
+  const stop = $('schedStop').value;
+  const enabled = $('schedEnabled').checked;
+  if (enabled) {
+    if (!start || !stop) return alert('请填写定时启动和停止时间');
+    if (start === stop) return alert('启动时间与停止时间不能相同');
+    if (!(await ensureHostOrigins())) return;
+  }
+  await saveCfg();
+  let tab = null;
+  if (enabled || tabIdOverride != null) tab = await resolveCourseTabForSchedule();
+  if (enabled && !tab) return alert('未找到课程标签页，请先打开超星课程页面再保存定时');
+  const res = await api.runtime.sendMessage({
+    type: 'bg.setSchedule',
+    schedule: {
+      enabled,
+      start,
+      stop,
+      tabId: tab ? tab.id : tabIdOverride,
+      url: tab ? tab.url : null,
+      regex: $('regex').value.trim() || '^\\d+\\.\\d+',
+      model: $('model').value,
+      options: { muteVideo: $('mute').checked, autoSubmit: true },
+    },
+  });
+  if (!res || res.ok === false) return alert((res && res.error) || '保存定时失败');
+  applyScheduleUI(res);
+  flash('定时已保存');
 };
 
 api.runtime.onMessage.addListener((msg) => {
@@ -107,6 +139,59 @@ async function ensureHostOrigins() {
       : '请在扩展详情页开启「网站访问权限」（允许超星站点与 DeepSeek 接口）后重试。'
   );
   return false;
+}
+
+function isCourseUrl(url) {
+  const u = String(url || '');
+  return (
+    /^https?:\/\/(?:[^/]+\.)?chaoxing\.com(?::\d+)?\//i.test(u) ||
+    /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\//i.test(u)
+  );
+}
+
+async function resolveCourseTabForSchedule() {
+  if (tabIdOverride != null) {
+    try {
+      const t = await api.tabs.get(tabIdOverride);
+      if (t) return t;
+    } catch (e) {
+      /* ignore */
+    }
+  }
+  try {
+    const [active] = await api.tabs.query({ active: true, currentWindow: true });
+    if (active && isCourseUrl(active.url)) return active;
+  } catch (e) {
+    /* ignore */
+  }
+  try {
+    const all = await api.tabs.query({});
+    return (all || []).find((t) => isCourseUrl(t.url)) || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function fmtDateTime(ts) {
+  if (!ts) return '-';
+  const d = new Date(ts);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function applyScheduleUI(res) {
+  const s = (res && res.schedule) || {};
+  $('schedStart').value = s.start || '08:00';
+  $('schedStop').value = s.stop || '22:00';
+  $('schedEnabled').checked = !!s.enabled;
+  const info = $('scheduleInfo');
+  if (!s.enabled) {
+    info.textContent = '定时未启用（勾选并保存后，到点自动启动 / 停止当前课程任务）';
+    return;
+  }
+  info.textContent =
+    `已启用：下次启动 ${fmtDateTime(res.nextStart)}，下次停止 ${fmtDateTime(res.nextStop)}` +
+    (res.activeNow ? '（当前处于启停时间窗内）' : '');
 }
 
 function flash(text) {

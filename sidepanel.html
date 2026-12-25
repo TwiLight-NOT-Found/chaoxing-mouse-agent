@@ -54,6 +54,24 @@
   </section>
 
   <section class="card">
+    <div class="row two">
+      <div>
+        <label for="schedStart">定时启动（本地时间）</label>
+        <input id="schedStart" type="time" value="08:00">
+      </div>
+      <div>
+        <label for="schedStop">定时停止（本地时间）</label>
+        <input id="schedStop" type="time" value="22:00">
+      </div>
+    </div>
+    <div class="row actions">
+      <div class="checks"><label><input id="schedEnabled" type="checkbox"> 启用定时启停</label></div>
+      <button id="saveSchedule" class="ghost">保存定时</button>
+    </div>
+    <p id="scheduleInfo" class="hint">定时未启用（到点自动启动 / 停止当前课程任务）</p>
+  </section>
+
+  <section class="card">
     <div class="status">
       <div><span class="k">当前章节</span><span id="current">-</span></div>
       <div><span class="k">队列剩余</span><span id="queueLen">0</span></div>

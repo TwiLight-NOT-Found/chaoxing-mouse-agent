@@ -11,5 +11,12 @@
 <body>
   <!-- 真实超星：章节目录位于 frame_content-zj iframe，行 onclick 调 toOld(...) -->
   <iframe id="frame_content-zj" src="catalog-frame.html?courseId=100&clazzid=200&enc=url-enc"></iframe>
+  <script>
+    // 测试辅助：catalog.html?ppt=1 让待完成章节使用 PPT 任务点
+    if (new URLSearchParams(location.search).get('ppt') === '1') {
+      document.getElementById('frame_content-zj').src =
+        'catalog-frame.html?courseId=100&clazzid=200&enc=url-enc&ppt=1';
+    }
+  </script>
 </body>
 </html>

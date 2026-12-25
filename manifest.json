@@ -1,15 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Chaoxing Mouse Agent",
-  "version": "0.1.7",
-  "description": "滚轮浏览超星课程目录，逐个进入待完成章节：自然点击播放视频、章节测验并自动提交，返回目录后继续循环直到全部完成。",
+  "version": "0.1.8",
+  "description": "滚轮浏览超星课程目录，逐个进入待完成章节：自然点击播放视频、模拟滚轮遍历 PPT、章节测验并自动提交，支持定时启停，返回目录后继续循环直到全部完成。",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "permissions": ["storage", "tabs", "webNavigation", "scripting", "sidePanel"],
+  "permissions": ["storage", "tabs", "webNavigation", "scripting", "sidePanel", "alarms"],
   "host_permissions": [
     "https://*.chaoxing.com/*",
     "https://api.deepseek.com/*",

@@ -33,10 +33,16 @@
     var chapterId = params.get('chapterId') || '';
     var courseId = params.get('courseId') || '';
     var clazzid = params.get('clazzid') || '';
-    var cards = [
-      { cardid: 'card-video-' + chapterId, title: '任务点1 视频' },
-      { cardid: 'card-quiz-' + chapterId, title: '任务点2 章节测验' }
-    ];
+    if (params.get('ppt') === '1') document.getElementById('backCourse').href = '/real/catalog.html?ppt=1';
+    var cards = params.get('ppt') === '1'
+      ? [
+          { cardid: 'card-ppt-' + chapterId, title: '任务点1 PPT' },
+          { cardid: 'card-quiz-' + chapterId, title: '任务点2 章节测验' }
+        ]
+      : [
+          { cardid: 'card-video-' + chapterId, title: '任务点1 视频' },
+          { cardid: 'card-quiz-' + chapterId, title: '任务点2 章节测验' }
+        ];
 
     function renderTabs() {
       var html = '';

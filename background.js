@@ -218,6 +218,220 @@ async function askDeepSeek(messages, model) {
   }
 }
 
+// ---------------- 定时启停（chrome.alarms / browser.alarms） ----------------
+const SCHEDULE_START = 'cxa-schedule-start';
+const SCHEDULE_STOP = 'cxa-schedule-stop';
+const DEFAULT_SCHEDULE = {
+  enabled: false,
+  start: '08:00',
+  stop: '22:00',
+  tabId: null,
+  url: '',
+  regex: '^\\d+\\.\\d+',
+  model: 'deepseek-v4-pro',
+  options: { ...DEFAULT_OPTIONS },
+};
+
+function parseHHMM(value) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(value || '').trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const mi = Number(m[2]);
+  if (h > 23 || mi > 59) return null;
+  return h * 60 + mi;
+}
+
+function localTimeOn(ms, minutes) {
+  const d = new Date(ms);
+  d.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+  return d.getTime();
+}
+
+function nextLocalOccurrence(minutes, nowMs) {
+  let t = localTimeOn(nowMs, minutes);
+  if (t <= nowMs + 1000) {
+    const d = new Date(nowMs);
+    d.setDate(d.getDate() + 1);
+    d.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+    t = d.getTime();
+  }
+  return t;
+}
+
+function scheduleWindowActive(schedule, nowMs) {
+  const a = parseHHMM(schedule && schedule.start);
+  const b = parseHHMM(schedule && schedule.stop);
+  if (a == null || b == null || a === b) return false;
+  const d = new Date(nowMs);
+  const cur = d.getHours() * 60 + d.getMinutes();
+  return a < b ? cur >= a && cur < b : cur >= a || cur < b;
+}
+
+function computeScheduleTimes(schedule, nowMs = Date.now()) {
+  const a = parseHHMM(schedule && schedule.start);
+  const b = parseHHMM(schedule && schedule.stop);
+  if (a == null || b == null || a === b) return null;
+  const activeNow = scheduleWindowActive(schedule, nowMs);
+  const nextStart = nextLocalOccurrence(a, nowMs);
+  let nextStop;
+  if (activeNow) {
+    nextStop = localTimeOn(nowMs, b);
+    if (nextStop <= nowMs + 1000) {
+      const d = new Date(nowMs);
+      d.setDate(d.getDate() + 1);
+      d.setHours(Math.floor(b / 60), b % 60, 0, 0);
+      nextStop = d.getTime();
+    }
+  } else {
+    nextStop = localTimeOn(nextStart, b);
+    if (nextStop <= nowMs + 1000) {
+      const d = new Date(nextStart);
+      d.setDate(d.getDate() + 1);
+      d.setHours(Math.floor(b / 60), b % 60, 0, 0);
+      nextStop = d.getTime();
+    }
+  }
+  return { nextStart, nextStop, activeNow };
+}
+
+async function getSchedule() {
+  const { schedule } = await api.storage.local.get('schedule');
+  const s = schedule || {};
+  return {
+    ...DEFAULT_SCHEDULE,
+    ...s,
+    options: { ...DEFAULT_OPTIONS, ...(s.options || {}) },
+  };
+}
+
+async function clearScheduleAlarms() {
+  if (!api.alarms) return;
+  try {
+    await api.alarms.clear(SCHEDULE_START);
+  } catch (e) {
+    /* ignore */
+  }
+  try {
+    await api.alarms.clear(SCHEDULE_STOP);
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+async function applyScheduleAlarms(schedule) {
+  if (!api.alarms) return null;
+  await clearScheduleAlarms();
+  if (!schedule || !schedule.enabled) return null;
+  const times = computeScheduleTimes(schedule);
+  if (!times) return null;
+  try {
+    const p1 = api.alarms.create(SCHEDULE_START, { when: times.nextStart });
+    if (p1 && p1.catch) p1.catch(() => {});
+  } catch (e) {
+    /* ignore */
+  }
+  try {
+    const p2 = api.alarms.create(SCHEDULE_STOP, { when: times.nextStop });
+    if (p2 && p2.catch) p2.catch(() => {});
+  } catch (e) {
+    /* ignore */
+  }
+  return times;
+}
+
+async function ensureScheduleArmed() {
+  if (!api.alarms) return;
+  const sch = await getSchedule();
+  if (!sch.enabled) return;
+  let a = null;
+  let b = null;
+  try {
+    a = await api.alarms.get(SCHEDULE_START);
+  } catch (e) {
+    /* ignore */
+  }
+  try {
+    b = await api.alarms.get(SCHEDULE_STOP);
+  } catch (e) {
+    /* ignore */
+  }
+  if (a && b) return;
+  await applyScheduleAlarms(sch);
+}
+
+function isCourseUrl(url) {
+  const u = String(url || '');
+  return (
+    /^https?:\/\/(?:[^/]+\.)?chaoxing\.com(?::\d+)?\//i.test(u) ||
+    /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\//i.test(u)
+  );
+}
+
+async function resolveScheduleTab(schedule) {
+  if (schedule && schedule.tabId != null) {
+    try {
+      const tab = await api.tabs.get(schedule.tabId);
+      if (tab && isCourseUrl(tab.url)) return tab;
+    } catch (e) {
+      /* 标签页已关闭，继续查找 */
+    }
+  }
+  try {
+    const activeTabs = await api.tabs.query({ active: true, lastFocusedWindow: true });
+    const active = activeTabs && activeTabs[0];
+    if (active && isCourseUrl(active.url)) return active;
+  } catch (e) {
+    /* ignore */
+  }
+  try {
+    const all = await api.tabs.query({});
+    const hit = (all || []).find((t) => isCourseUrl(t.url));
+    if (hit) return hit;
+  } catch (e) {
+    /* ignore */
+  }
+  return null;
+}
+
+async function runScheduledStart(reason) {
+  await loadState();
+  const sch = await getSchedule();
+  if (!sch.enabled) return { ok: false, error: '定时未启用' };
+  const times = computeScheduleTimes(sch);
+  if (!times || !times.activeNow) {
+    pushLog(`定时启动（${reason || '计划任务'}）触发，但当前不在启停时间窗内，跳过`, 'warn');
+    return { ok: false, skipped: true };
+  }
+  if (state.running) {
+    pushLog('定时启动触发，任务已在运行');
+    return { ok: true, alreadyRunning: true };
+  }
+  const tab = await resolveScheduleTab(sch);
+  if (!tab || tab.id == null) {
+    pushLog('定时启动失败：未找到课程标签页，请先在课程页打开侧栏并保存定时设置', 'error');
+    return { ok: false, error: '未找到课程标签页' };
+  }
+  pushLog(`定时启动（${reason || '计划任务'}）：${String(tab.url || '').slice(0, 120)}`);
+  return await handle(
+    {
+      type: 'bg.start',
+      tabId: tab.id,
+      url: tab.url,
+      regex: sch.regex || '^\\d+\\.\\d+',
+      model: sch.model || 'deepseek-v4-pro',
+      options: { ...DEFAULT_OPTIONS, ...(sch.options || {}) },
+    },
+    {}
+  );
+}
+
+async function runScheduledStop(reason) {
+  await loadState();
+  if (!state.running) return { ok: true, alreadyStopped: true };
+  pushLog(`定时停止（${reason || '计划任务'}）`);
+  return await handle({ type: 'bg.stop' }, {});
+}
+
 async function handle(msg, sender) {
   switch (msg.type) {
     case 'content.topReady': {
@@ -294,7 +508,10 @@ async function handle(msg, sender) {
     case 'bg.stop': {
       await loadState();
       const sid = sender && sender.tab && sender.tab.id;
-      if (sid != null && state.tabId != null && sid !== state.tabId) {
+      // 旧标签页残留的 stop 不应停掉新标签页任务；但扩展自身页面（侧栏/测试页）的 stop 必须生效
+      const senderUrl = String((sender && sender.url) || '');
+      const fromExtensionPage = /^(?:chrome|moz|edge)-extension:\/\//i.test(senderUrl) || !sender;
+      if (!fromExtensionPage && sid != null && state.tabId != null && sid !== state.tabId) {
         return { ok: true, ignored: true };
       }
       state.running = false;
@@ -382,6 +599,52 @@ async function handle(msg, sender) {
     case 'bg.askDeepSeek': {
       return await askDeepSeek(msg.messages || [], msg.model);
     }
+    case 'bg.getSchedule': {
+      const schedule = await getSchedule();
+      const times = schedule.enabled ? computeScheduleTimes(schedule) : null;
+      return {
+        ok: true,
+        schedule,
+        nextStart: times ? times.nextStart : null,
+        nextStop: times ? times.nextStop : null,
+        activeNow: !!(times && times.activeNow),
+      };
+    }
+    case 'bg.setSchedule': {
+      const raw = msg.schedule || {};
+      const schedule = {
+        enabled: !!raw.enabled,
+        start: String(raw.start || ''),
+        stop: String(raw.stop || ''),
+        tabId: raw.tabId != null ? raw.tabId : null,
+        url: String(raw.url || ''),
+        regex: String(raw.regex || '^\\d+\\.\\d+'),
+        model: String(raw.model || 'deepseek-v4-pro'),
+        options: { ...DEFAULT_OPTIONS, ...(raw.options || {}) },
+      };
+      if (schedule.enabled) {
+        const a = parseHHMM(schedule.start);
+        const b = parseHHMM(schedule.stop);
+        if (a == null || b == null) return { ok: false, error: '定时时间格式无效，请使用 HH:MM' };
+        if (a === b) return { ok: false, error: '启动时间与停止时间不能相同' };
+      }
+      await api.storage.local.set({ schedule });
+      let times = null;
+      if (schedule.enabled) times = await applyScheduleAlarms(schedule);
+      else await clearScheduleAlarms();
+      if (schedule.enabled && times && times.activeNow) {
+        setTimeout(() => {
+          runScheduledStart('定时启用：当前处于启停时间窗内').catch(() => {});
+        }, 450);
+      }
+      return {
+        ok: true,
+        schedule,
+        nextStart: times ? times.nextStart : null,
+        nextStop: times ? times.nextStop : null,
+        activeNow: !!(times && times.activeNow),
+      };
+    }
     default:
       return { error: 'unknown message: ' + msg.type };
   }
@@ -395,6 +658,36 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     .catch((e) => sendResponse({ ok: false, error: String((e && e.stack) || e) }));
   return true;
 });
+
+if (api.alarms && api.alarms.onAlarm) {
+  api.alarms.onAlarm.addListener((alarm) => {
+    if (!alarm || (alarm.name !== SCHEDULE_START && alarm.name !== SCHEDULE_STOP)) return;
+    (async () => {
+      const sch = await getSchedule();
+      if (!sch.enabled) return;
+      if (alarm.name === SCHEDULE_START) {
+        await runScheduledStart('定时启动');
+      } else {
+        await runScheduledStop('定时停止');
+      }
+      await applyScheduleAlarms(await getSchedule());
+    })().catch(() => {});
+  });
+}
+
+if (api.runtime && api.runtime.onStartup) {
+  api.runtime.onStartup.addListener(() => {
+    ensureScheduleArmed().catch(() => {});
+  });
+}
+
+if (api.runtime && api.runtime.onInstalled) {
+  api.runtime.onInstalled.addListener(() => {
+    ensureScheduleArmed().catch(() => {});
+  });
+}
+
+ensureScheduleArmed().catch(() => {});
 
 // ---------------- Chrome / Edge / Firefox 侧栏入口适配 ----------------
 // Chrome / Edge：优先使用 sidePanel.setPanelBehavior 让点击工具栏图标打开侧栏；

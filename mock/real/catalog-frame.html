@@ -47,12 +47,13 @@
   <script>
     // 模拟站点：enc 必须使用固定校验值 enc-ok；用目录 URL 中的 enc=url-enc 会失败
     window.toOld = function (courseId, chapterId, clazzid, num) {
+      var ppt = new URLSearchParams(location.search).get('ppt') === '1' ? '&ppt=1' : '';
       window.top.location.href =
         window.top.location.origin +
         '/real/studentstudy.html?chapterId=' + encodeURIComponent(chapterId) +
         '&courseId=' + encodeURIComponent(courseId) +
         '&clazzid=' + encodeURIComponent(clazzid) +
-        '&enc=enc-ok';
+        '&enc=enc-ok' + ppt;
     };
   </script>
 </body>

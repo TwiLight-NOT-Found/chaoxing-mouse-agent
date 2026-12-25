@@ -1,6 +1,6 @@
 {
   "name": "chaoxing-mouse-agent",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "private": true,
   "description": "MV3 browser extension: natural mouse-like clicks, page object detection, and DeepSeek-powered quiz answering for Chaoxing course pages.",
   "scripts": {
@@ -8,6 +8,7 @@
     "e2e": "node test/e2e.mjs",
     "e2e:real": "node test/e2e-real.mjs",
     "e2e:catalog": "node test/e2e-catalog.mjs",
+    "e2e:ppt": "node test/e2e-ppt.mjs",
     "compat": "node test/browser-compat.mjs",
     "build:chrome": "node scripts/build-chromium.mjs chrome",
     "build:edge": "node scripts/build-chromium.mjs edge",
